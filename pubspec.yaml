@@ -1,0 +1,71 @@
+name: abhi_jewellers
+description: "Jewellery shopping app"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # 🔥 Firebase
+  firebase_core: ^3.15.2
+  firebase_auth: ^5.3.0
+  cloud_firestore: ^5.6.12
+  firebase_storage: ^12.3.0
+
+  # 🖼 UI & Utils
+  cached_network_image: ^3.3.1
+  url_launcher: ^6.2.5
+  intl: ^0.18.1
+  carousel_slider: ^5.1.2
+  provider: ^6.1.5+1
+
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+
+  # ✅ FIXED: moved outside flutter_test
+  flutter_launcher_icons: ^0.13.1
+
+  flutter_native_splash: ^2.4.0
+
+# 🔥 ICON CONFIG (PRODUCTION LEVEL)
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+
+  # ✅ Android Adaptive Icon (Important)
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: "assets/icon/app_icon.png"
+
+flutter:
+  uses-material-design: true
+
+  # ✅ ADD THIS (IMPORTANT)
+  assets:
+    - assets/icon/app_icon.png
+
+
+flutter_native_splash:
+  color: "#0D0D0D" # slightly softer black
+
+  image: assets/icon/app_icon.png
+
+  android: true
+  ios: true
+
+  # ✅ Android 12+ (VERY IMPORTANT)
+  android_12:
+    color: "#0D0D0D"
+    image: assets/icon/app_icon.png
+
+  fullscreen: true

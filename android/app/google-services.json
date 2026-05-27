@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "884020835226",
+    "project_id": "abhi-jewellers-86d67",
+    "storage_bucket": "abhi-jewellers-86d67.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:884020835226:android:cd4ec0664c33fc57160023",
+        "android_client_info": {
+          "package_name": "com.example.abhi_jewellers"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJT2Mv27jPi_J8T4HCuPVwihfq-YzAgU4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
