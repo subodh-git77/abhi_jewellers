@@ -1,135 +1,189 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AuthProvider with ChangeNotifier {
+  AuthProvider() {
+    initAuth();
+  }
+
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
+  StreamSubscription<User?>? _authSubscription;
+
   User? _user;
   bool _isLoading = false;
-
-  // 🔐 ROLE SYSTEM
-  String _role = "user";
+  bool _isInitialized = false;
+  String _role = 'user';
+  String? _errorMessage;
 
   User? get user => _user;
   bool get isLoading => _isLoading;
+  bool get isInitialized => _isInitialized;
+  String get role => _role;
+  String? get errorMessage => _errorMessage;
 
-  // ✅ ADMIN CHECK
-  bool get isAdmin => _role == "admin";
+  FirebaseFirestore get firestore => _firestore;
 
-  // 🔄 INIT (AUTO LOGIN + ROLE FETCH)
+  bool get isLoggedIn => _user != null;
+  bool get isAdmin => _role == 'admin';
+
   void initAuth() {
-    _auth.authStateChanges().listen((User? user) async {
-      _user = user;
+    _authSubscription?.cancel();
 
-      if (_user != null) {
-        await fetchUserRole(_user!.uid);
-      } else {
-        _role = "user";
-      }
+    _authSubscription = _auth.authStateChanges().listen(
+      (User? firebaseUser) async {
+        _user = firebaseUser;
 
-      notifyListeners();
-    });
+        if (_user != null) {
+          await fetchUserRole(_user!.uid);
+        } else {
+          _role = 'user';
+        }
+
+        _isInitialized = true;
+        notifyListeners();
+      },
+      onError: (_) {
+        _user = null;
+        _role = 'user';
+        _isInitialized = true;
+        _errorMessage = 'Authentication error occurred';
+        notifyListeners();
+      },
+    );
   }
 
-  // 🔥 FETCH ROLE FROM FIRESTORE
   Future<void> fetchUserRole(String uid) async {
     try {
-      final doc =
-          await _firestore.collection('users').doc(uid).get();
+      final doc = await _firestore.collection('users').doc(uid).get();
 
-      if (doc.exists) {
-        _role = doc.data()?['role'] ?? "user";
+      if (doc.exists && doc.data() != null) {
+        _role = doc.data()?['role']?.toString() ?? 'user';
       } else {
-        _role = "user";
+        _role = 'user';
       }
-    } catch (e) {
-      _role = "user";
+    } catch (_) {
+      _role = 'user';
     }
   }
 
-  // 🔐 LOGIN
   Future<String?> login(String email, String password) async {
     try {
-      _isLoading = true;
-      notifyListeners();
+      _setLoading(true);
+      _errorMessage = null;
 
-      final credential =
-          await _auth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
+      final credential = await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password.trim(),
       );
 
       _user = credential.user;
 
-      // 🔥 FETCH ROLE AFTER LOGIN
       if (_user != null) {
         await fetchUserRole(_user!.uid);
       }
 
-      _isLoading = false;
-      notifyListeners();
-
+      _setLoading(false);
       return null;
     } on FirebaseAuthException catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      return e.message;
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      return "Login failed";
+      _setLoading(false);
+      _errorMessage = _getAuthErrorMessage(e);
+      return _errorMessage;
+    } catch (_) {
+      _setLoading(false);
+      _errorMessage = 'Login failed. Please try again.';
+      return _errorMessage;
     }
   }
 
-  // 📝 SIGNUP
   Future<String?> signup(String email, String password) async {
     try {
-      _isLoading = true;
-      notifyListeners();
+      _setLoading(true);
+      _errorMessage = null;
 
-      final credential =
-          await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password.trim(),
       );
 
       _user = credential.user;
 
-      // 🔥 CREATE USER IN FIRESTORE
       if (_user != null) {
         await _firestore.collection('users').doc(_user!.uid).set({
-          'email': email,
-          'role': 'user', // ✅ IMPORTANT (NOT isAdmin)
-          'createdAt': Timestamp.now(),
-        });
+          'uid': _user!.uid,
+          'email': email.trim(),
+          'role': 'user',
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
       }
 
-      _role = "user";
+      _role = 'user';
 
-      _isLoading = false;
-      notifyListeners();
-
+      _setLoading(false);
       return null;
     } on FirebaseAuthException catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      return e.message;
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      return "Signup failed";
+      _setLoading(false);
+      _errorMessage = _getAuthErrorMessage(e);
+      return _errorMessage;
+    } catch (_) {
+      _setLoading(false);
+      _errorMessage = 'Signup failed. Please try again.';
+      return _errorMessage;
     }
   }
 
-  // 🚪 LOGOUT
   Future<void> logout() async {
-    await _auth.signOut();
+    try {
+      await _auth.signOut();
+    } finally {
+      _user = null;
+      _role = 'user';
+      _errorMessage = null;
+      notifyListeners();
+    }
+  }
 
-    _user = null;
-    _role = "user";
-
+  void clearError() {
+    _errorMessage = null;
     notifyListeners();
+  }
+
+  void _setLoading(bool value) {
+    _isLoading = value;
+    notifyListeners();
+  }
+
+  String _getAuthErrorMessage(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'invalid-email':
+        return 'Please enter a valid email address.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
+      case 'user-not-found':
+        return 'No account found with this email.';
+      case 'wrong-password':
+        return 'Incorrect password.';
+      case 'email-already-in-use':
+        return 'This email is already registered.';
+      case 'weak-password':
+        return 'Password should be at least 6 characters.';
+      case 'network-request-failed':
+        return 'Network error. Please check your internet connection.';
+      case 'invalid-credential':
+        return 'Invalid email or password.';
+      default:
+        return e.message ?? 'Authentication failed. Please try again.';
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 }

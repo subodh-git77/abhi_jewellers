@@ -1,6 +1,6 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../providers/order_provider.dart';
@@ -17,8 +17,8 @@ class _OrderScreenState extends State<OrderScreen> {
   void initState() {
     super.initState();
 
-    Future.microtask(() {
-      Provider.of<OrderProvider>(context, listen: false).listenToOrders();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<OrderProvider>().listenToOrders();
     });
   }
 
@@ -26,196 +26,242 @@ class _OrderScreenState extends State<OrderScreen> {
     required String phone,
     required String message,
   }) async {
-    final cleanPhone = phone.replaceAll("+", "").trim();
-    final url = "https://wa.me/$cleanPhone?text=${Uri.encodeComponent(message)}";
-    final uri = Uri.parse(url);
+    try {
+      final cleanPhone = phone.replaceAll("+", "").replaceAll(" ", "");
 
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not open WhatsApp")),
+      final uri = Uri.parse(
+        "https://wa.me/$cleanPhone?text=${Uri.encodeComponent(message)}",
       );
+
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text("Unable to open WhatsApp")),
+        );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<OrderProvider>(context);
+    final provider = context.watch<OrderProvider>();
 
     return Scaffold(
       appBar: AppBar(title: const Text("Orders 👑")),
-      body: provider.orders.isEmpty
-          ? const Center(
-              child: Text(
-                "No orders found",
-                style: TextStyle(fontSize: 16),
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: provider.orders.length,
-              itemBuilder: (context, index) {
-                final order = provider.orders[index];
+      body: provider.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : provider.orders.isEmpty
+              ? const Center(child: Text("No orders found"))
+              : ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: provider.orders.length,
+                  itemBuilder: (context, index) {
+                    final order = provider.orders[index];
+                    final safeStatus = _validStatus(order.status);
 
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 14),
-                  child: ExpansionTile(
-                    tilePadding: const EdgeInsets.all(14),
-
-                    // 🔥 TOP ROW
-                    title: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            "₹${order.total.toStringAsFixed(2)}",
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
-                            ),
-                          ),
-                        ),
-                        _statusChip(order.status),
-                      ],
-                    ),
-
-                    // 🔥 USER INFO
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 6),
-                        Text("👤 ${order.email}"),
-                        Text("📞 ${order.phone ?? "N/A"}"),
-                        Text(
-                          order.createdAt.toString(),
-                          style: const TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                      ],
-                    ),
-
-                    children: [
-                      const Divider(),
-
-                      // 📦 ITEMS
-                      ...order.items.map<Widget>((item) {
-                        return ListTile(
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.network(
-                              item['image'],
-                              width: 50,
-                              height: 50,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) =>
-                                  const Icon(Icons.image_not_supported),
-                            ),
-                          ),
-                          title: Text(item['name']),
-                          subtitle: Text(
-                              "₹${item['price']} x ${item['quantity']}"),
-                        );
-                      }).toList(),
-
-                      const Divider(),
-
-                      // 🔄 STATUS UPDATE
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      child: ExpansionTile(
+                        tilePadding: const EdgeInsets.all(14),
+                        title: Row(
                           children: [
-                            const Text(
-                              "Update Status:",
-                              style: TextStyle(fontWeight: FontWeight.bold),
+                            Expanded(
+                              child: Text(
+                                "₹${order.total.toStringAsFixed(0)}",
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 18,
+                                ),
+                              ),
                             ),
-                            DropdownButton<String>(
-                              value: order.status,
-                              underline: const SizedBox(),
-                              items: const [
-                                DropdownMenuItem(
-                                    value: "pending", child: Text("Pending")),
-                                DropdownMenuItem(
-                                    value: "shipped", child: Text("Shipped")),
-                                DropdownMenuItem(
-                                    value: "delivered",
-                                    child: Text("Delivered")),
-                              ],
-                              onChanged: (value) async {
-                                if (value == null) return;
-
-                                await FirebaseFirestore.instance
-                                    .collection('orders')
-                                    .doc(order.id)
-                                    .update({'status': value});
-
-                                Provider.of<OrderProvider>(context,
-                                        listen: false)
-                                    .listenToOrders();
-                              },
+                            _statusChip(order.status),
+                          ],
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 5),
+                            Text("👤 ${order.email}"),
+                            Text("📞 ${order.phone}"),
+                            Text(
+                              order.createdAt.toString(),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey,
+                              ),
                             ),
                           ],
                         ),
-                      ),
+                        children: [
+                          const Divider(),
 
-                      const SizedBox(height: 10),
-
-                      // 📞 WHATSAPP BUTTON
-                      if (order.phone != null &&
-                          order.phone.toString().isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.green,
+                          ...order.items.map((item) {
+                            return ListTile(
+                              leading: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: CachedNetworkImage(
+                                  imageUrl: item['image'] ?? "",
+                                  width: 50,
+                                  height: 50,
+                                  fit: BoxFit.cover,
+                                  errorWidget: (_, __, ___) {
+                                    return const Icon(Icons.image_not_supported);
+                                  },
+                                ),
                               ),
-                              onPressed: () {
-                                final message = """
-Hello 👋
+                              title: Text(item['name'] ?? "Product"),
+                              subtitle: Text(
+                                "₹${item['price']} x ${item['quantity'] ?? item['qty'] ?? 1}",
+                              ),
+                            );
+                          }).toList(),
 
-Your order is *${order.status.toUpperCase()}*
+                          const Divider(),
 
-🆔 Order ID: ${order.id}
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  "Update Status",
+                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                                DropdownButton<String>(
+                                  value: safeStatus,
+                                  underline: const SizedBox(),
+                                  items: const [
+                                    DropdownMenuItem(
+                                      value: "pending",
+                                      child: Text("Pending"),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: "confirmed",
+                                      child: Text("Confirmed"),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: "processing",
+                                      child: Text("Processing"),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: "delivered",
+                                      child: Text("Delivered"),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: "cancelled",
+                                      child: Text("Cancelled"),
+                                    ),
+                                  ],
+                                  onChanged: (value) async {
+                                    if (value == null) return;
 
-📦 Items:
-${order.items.map((e) => "- ${e['name']} x${e['quantity']}").join("\n")}
+                                    final error = await provider.updateOrderStatus(
+                                      order.id,
+                                      value,
+                                    );
 
-💰 Total: ₹${order.total}
+                                    if (!mounted) return;
 
-Thank you for shopping with us 💎
-""";
-
-                                openWhatsApp(
-                                  phone: order.phone!,
-                                  message: message,
-                                );
-                              },
-                              icon: const Icon(Icons.chat),
-                              label: const Text("Contact via WhatsApp"),
+                                    ScaffoldMessenger.of(context)
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            error ?? "Order updated successfully",
+                                          ),
+                                        ),
+                                      );
+                                  },
+                                ),
+                              ],
                             ),
                           ),
-                        ),
 
-                      const SizedBox(height: 10),
-                    ],
-                  ),
-                );
-              },
-            ),
+                          const SizedBox(height: 10),
+
+                          if (order.phone.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.green,
+                                  ),
+                                  onPressed: () {
+                                    final message = '''
+Hello 👋
+
+Your order status: *${safeStatus.toUpperCase()}*
+
+🆔 Order ID:
+${order.id}
+
+💰 Total:
+₹${order.total}
+
+Thank you for shopping with Abhi Jewellers 💎
+''';
+
+                                    openWhatsApp(
+                                      phone: order.phone,
+                                      message: message,
+                                    );
+                                  },
+                                  icon: const Icon(Icons.chat),
+                                  label: const Text("Contact via WhatsApp"),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
     );
   }
 
-  // 🔥 STATUS CHIP UI
+  String _validStatus(String status) {
+    final normalized = status.toLowerCase().trim();
+
+    const validStatuses = [
+      'pending',
+      'confirmed',
+      'processing',
+      'delivered',
+      'cancelled',
+    ];
+
+    if (validStatuses.contains(normalized)) {
+      return normalized;
+    }
+
+    if (normalized == 'shipped') {
+      return 'processing';
+    }
+
+    return 'pending';
+  }
+
   Widget _statusChip(String status) {
+    final safeStatus = _validStatus(status);
     Color color;
 
-    switch (status.toLowerCase()) {
-      case 'shipped':
+    switch (safeStatus) {
+      case 'confirmed':
         color = Colors.blue;
+        break;
+      case 'processing':
+        color = Colors.deepPurple;
         break;
       case 'delivered':
         color = Colors.green;
+        break;
+      case 'cancelled':
+        color = Colors.red;
         break;
       default:
         color = Colors.orange;
@@ -224,16 +270,15 @@ Thank you for shopping with us 💎
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
+        color: color.withOpacity(.15),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.4)),
       ),
       child: Text(
-        status.toUpperCase(),
+        safeStatus.toUpperCase(),
         style: TextStyle(
           color: color,
           fontWeight: FontWeight.bold,
-          fontSize: 12,
+          fontSize: 11,
         ),
       ),
     );

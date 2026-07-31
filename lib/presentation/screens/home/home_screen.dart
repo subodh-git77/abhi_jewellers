@@ -1,101 +1,65 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/product_provider.dart';
-import '../../providers/cart_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/cart_provider.dart';
+import '../../providers/product_provider.dart';
 
-import '../cart/cart_screen.dart';
 import '../auth/login_screen.dart';
+import '../cart/cart_screen.dart';
 import '../profile/profile_screen.dart';
-import '../admin/admin_dashboard.dart';
+import '../product/product_detail_screen.dart';
 
 import '../../widgets/banner_slider.dart';
 import '../../widgets/category_chip.dart';
 import '../../widgets/product_card.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  @override
-  void initState() {
-    super.initState();
-
-    Future.microtask(() {
-      Provider.of<ProductProvider>(context, listen: false)
-          .listenToProducts();
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final cart = Provider.of<CartProvider>(context);
-    final auth = Provider.of<AuthProvider>(context);
+    final auth = context.watch<AuthProvider>();
+    final cart = context.watch<CartProvider>();
 
     return Scaffold(
       appBar: AppBar(
         title: const Text("Abhi Jewellers"),
         actions: [
-          const Icon(Icons.search),
-          const SizedBox(width: 10),
+          IconButton(
+            icon: const Icon(Icons.search),
+            onPressed: () {
+              final products = context.read<ProductProvider>().products;
 
-          auth.user == null
+              showSearch(
+                context: context,
+                delegate: ProductSearchDelegate(products),
+              );
+            },
+          ),
+
+          auth.isLoggedIn
               ? IconButton(
                   icon: const Icon(Icons.person),
                   onPressed: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => LoginScreen(),
+                        builder: (_) => const ProfileScreen(),
                       ),
                     );
                   },
                 )
-              : PopupMenuButton<String>(
-                  icon: const Icon(Icons.account_circle),
-                  onSelected: (value) async {
-                    if (value == "profile") {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const ProfileScreen(),
-                        ),
-                      );
-                    } else if (value == "admin") {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const AdminDashboard(),
-                        ),
-                      );
-                    } else if (value == "logout") {
-                      await auth.logout();
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: "email",
-                      child: Text("👤 ${auth.user?.email ?? ""}"),
-                    ),
-                    const PopupMenuItem(
-                      value: "profile",
-                      child: Text("Profile"),
-                    ),
-                    if (auth.isAdmin)
-                      const PopupMenuItem(
-                        value: "admin",
-                        child: Text("👑 Admin"),
+              : IconButton(
+                  icon: const Icon(Icons.login),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const LoginScreen(),
                       ),
-                    const PopupMenuItem(
-                      value: "logout",
-                      child: Text("Logout"),
-                    ),
-                  ],
+                    );
+                  },
                 ),
 
           Stack(
@@ -116,16 +80,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   right: 6,
                   top: 6,
                   child: Container(
-                    padding: const EdgeInsets.all(4),
+                    padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
                       color: Colors.red,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      '${cart.itemCount}',
+                      "${cart.itemCount}",
                       style: const TextStyle(
+                        fontSize: 11,
                         color: Colors.white,
-                        fontSize: 12,
                       ),
                     ),
                   ),
@@ -137,155 +101,156 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
 
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 16),
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 15),
 
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    auth.user != null
-                        ? "Welcome back 👋"
-                        : "Welcome to Abhi Jewellers 💎",
-                    style: Theme.of(context).textTheme.titleMedium,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        auth.isLoggedIn
+                            ? "Welcome Back 👋"
+                            : "Welcome To Abhi Jewellers 💎",
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      if (auth.isLoggedIn)
+                        Text(
+                          auth.user?.email ?? "",
+                          style: const TextStyle(color: Colors.grey),
+                        ),
+                    ],
                   ),
-                  if (auth.user != null)
-                    Text(
-                      auth.user?.email ?? "",
-                      style: const TextStyle(color: Colors.grey),
-                    ),
-                  const SizedBox(height: 12),
-                  if (auth.isAdmin)
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        icon: const Icon(Icons.admin_panel_settings),
-                        label: const Text("Admin Dashboard"),
-                        onPressed: () {
+                ),
+
+                const SizedBox(height: 20),
+
+                const BannerSlider(),
+
+                const SizedBox(height: 25),
+
+                _sectionTitle(context, "Categories"),
+
+                const SizedBox(height: 10),
+
+                SizedBox(
+                  height: 45,
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    scrollDirection: Axis.horizontal,
+                    children: const [
+                      CategoryChip(title: "Gold"),
+                      CategoryChip(title: "Silver"),
+                      CategoryChip(title: "Rings"),
+                      CategoryChip(title: "Necklaces"),
+                      CategoryChip(title: "Bridal"),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 25),
+
+                _sectionTitle(context, "Featured Products"),
+              ],
+            ),
+          ),
+
+          Consumer<ProductProvider>(
+            builder: (context, provider, _) {
+              if (provider.isLoading) {
+                return const SliverFillRemaining(
+                  child: Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                );
+              }
+
+              if (provider.products.isEmpty) {
+                return const SliverFillRemaining(
+                  child: Center(
+                    child: Text("No products found"),
+                  ),
+                );
+              }
+
+              return SliverPadding(
+                padding: const EdgeInsets.all(12),
+                sliver: SliverGrid(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final product = provider.products[index];
+
+                      return ProductCard(
+                        image: product.image,
+                        name: product.name,
+                        price: product.price,
+                        isAvailable: product.isAvailable,
+
+                        onTap: () {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const AdminDashboard(),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            const BannerSlider(),
-
-            const SizedBox(height: 24),
-
-            _sectionTitle(context, "Categories"),
-
-            const SizedBox(height: 10),
-
-            SizedBox(
-              height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                children: const [
-                  CategoryChip(title: "Gold"),
-                  CategoryChip(title: "Silver"),
-                  CategoryChip(title: "Rings"),
-                  CategoryChip(title: "Necklace"),
-                  CategoryChip(title: "Bracelet"),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            _sectionTitle(context, "Featured"),
-
-            const SizedBox(height: 10),
-
-            Consumer<ProductProvider>(
-              builder: (context, provider, _) {
-                if (provider.isLoading) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(20),
-                      child: CircularProgressIndicator(),
-                    ),
-                  );
-                }
-
-                if (provider.products.isEmpty) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text("No products found"),
-                    ),
-                  );
-                }
-
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(12),
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.68,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                  ),
-                  itemCount: provider.products.length,
-                  itemBuilder: (_, index) {
-                    final product = provider.products[index];
-
-                    return ProductCard(
-                      image: product.image,
-                      name: product.name,
-                      price: "₹${product.price}",
-                      isAvailable: product.isAvailable,
-                      onAddToCart: () {
-                        if (!product.isAvailable) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                "${product.name} is currently out of stock",
+                              builder: (_) => ProductDetailScreen(
+                                product: product,
                               ),
                             ),
                           );
-                          return;
-                        }
+                        },
 
-                        Provider.of<CartProvider>(context, listen: false)
-                            .addToCart(
-                          id: product.id,
-                          name: product.name,
-                          image: product.image,
-                          price: product.price,
-                        );
+                        onAddToCart: () {
+                          if (!product.isAvailable) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    "${product.name} is currently out of stock",
+                                  ),
+                                ),
+                              );
+                            return;
+                          }
 
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text("${product.name} added to cart"),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-            ),
+                          context.read<CartProvider>().addToCart(
+                                id: product.id,
+                                name: product.name,
+                                image: product.image,
+                                price: product.price,
+                              );
 
-            const SizedBox(height: 20),
-          ],
-        ),
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  "${product.name} added to cart 🛒",
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                        },
+                      );
+                    },
+                    childCount: provider.products.length,
+                  ),
+                  gridDelegate:
+                      const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: .68,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -298,5 +263,80 @@ class _HomeScreenState extends State<HomeScreen> {
         style: Theme.of(context).textTheme.titleMedium,
       ),
     );
+  }
+}
+
+class ProductSearchDelegate extends SearchDelegate {
+  final List<Product> products;
+
+  ProductSearchDelegate(this.products);
+
+  @override
+  List<Widget>? buildActions(BuildContext context) {
+    return [
+      IconButton(
+        onPressed: () {
+          query = "";
+        },
+        icon: const Icon(Icons.clear),
+      ),
+    ];
+  }
+
+  @override
+  Widget? buildLeading(BuildContext context) {
+    return IconButton(
+      onPressed: () {
+        close(context, null);
+      },
+      icon: const Icon(Icons.arrow_back),
+    );
+  }
+
+  @override
+  Widget buildResults(BuildContext context) {
+    final results = products.where((product) {
+      final keyword = query.toLowerCase();
+
+      return product.name.toLowerCase().contains(keyword) ||
+          product.category.toLowerCase().contains(keyword) ||
+          product.purity.toLowerCase().contains(keyword);
+    }).toList();
+
+    if (results.isEmpty) {
+      return const Center(
+        child: Text("No matching products found"),
+      );
+    }
+
+    return ListView.separated(
+      itemCount: results.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        final product = results[index];
+
+        return ListTile(
+          leading: const Icon(Icons.diamond_outlined, color: Colors.amber),
+          title: Text(product.name),
+          subtitle: Text("₹${product.price.toStringAsFixed(0)}"),
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () {
+            close(context, null);
+
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ProductDetailScreen(product: product),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  @override
+  Widget buildSuggestions(BuildContext context) {
+    return buildResults(context);
   }
 }

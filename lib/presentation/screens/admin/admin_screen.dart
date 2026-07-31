@@ -1,9 +1,11 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../../providers/product_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/order_provider.dart';
+import '../../providers/product_provider.dart';
 import '../../providers/rates_provider.dart';
 
 class AdminScreen extends StatefulWidget {
@@ -14,433 +16,535 @@ class AdminScreen extends StatefulWidget {
 }
 
 class _AdminScreenState extends State<AdminScreen> {
+  final _productFormKey = GlobalKey<FormState>();
+  final _ratesFormKey = GlobalKey<FormState>();
+
   final nameController = TextEditingController();
   final priceController = TextEditingController();
   final imageController = TextEditingController();
+  final categoryController = TextEditingController();
+  final purityController = TextEditingController();
+  final descriptionController = TextEditingController();
+  final weightController = TextEditingController();
+  final makingChargesController = TextEditingController();
 
   final goldRateController = TextEditingController();
   final silverRateController = TextEditingController();
 
-  final firestore = FirebaseFirestore.instance;
-
   bool isProductAvailable = true;
+  bool isSavingProduct = false;
+  bool isUpdatingRates = false;
 
   @override
   void dispose() {
     nameController.dispose();
     priceController.dispose();
     imageController.dispose();
+    categoryController.dispose();
+    purityController.dispose();
+    descriptionController.dispose();
+    weightController.dispose();
+    makingChargesController.dispose();
     goldRateController.dispose();
     silverRateController.dispose();
     super.dispose();
   }
 
-  Future<void> updateRates() async {
-    final gold = double.tryParse(goldRateController.text);
-    final silver = double.tryParse(silverRateController.text);
+  Future<void> _addProduct() async {
+    if (!_productFormKey.currentState!.validate()) return;
 
-    if (gold == null || silver == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Enter valid numbers")),
-      );
+    setState(() => isSavingProduct = true);
+
+    final productProvider = context.read<ProductProvider>();
+
+    final error = await productProvider.addProduct(
+      name: nameController.text.trim(),
+      image: imageController.text.trim(),
+      price: double.tryParse(priceController.text.trim()) ?? 0,
+      isAvailable: isProductAvailable,
+      category: categoryController.text.trim().isEmpty
+          ? 'General'
+          : categoryController.text.trim(),
+      purity: purityController.text.trim(),
+      description: descriptionController.text.trim(),
+      weight: double.tryParse(weightController.text.trim()) ?? 0,
+      makingCharges: double.tryParse(makingChargesController.text.trim()) ?? 0,
+    );
+
+    if (!mounted) return;
+
+    setState(() => isSavingProduct = false);
+
+    if (error != null) {
+      _showMessage(error);
       return;
     }
 
-    await firestore.collection('settings').doc('rates').set({
-      'gold': gold,
-      'silver': silver,
-    });
-
-    Provider.of<RatesProvider>(context, listen: false).fetchRates();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Rates Updated ✅")),
-    );
+    _clearProductForm();
+    _showMessage('Product added successfully ✅');
   }
 
-  Future<void> updateOrderStatus(String orderId, String status) async {
-    await firestore.collection('orders').doc(orderId).update({
-      'status': status,
+  Future<void> _updateRates() async {
+    if (!_ratesFormKey.currentState!.validate()) return;
+
+    setState(() => isUpdatingRates = true);
+
+    try {
+      await FirebaseFirestore.instance.collection('settings').doc('rates').set({
+        'gold': double.tryParse(goldRateController.text.trim()) ?? 0,
+        'silver': double.tryParse(silverRateController.text.trim()) ?? 0,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      if (!mounted) return;
+
+      await context.read<RatesProvider>().refreshRates();
+
+      goldRateController.clear();
+      silverRateController.clear();
+
+      _showMessage('Live rates updated ✅');
+    } catch (_) {
+      _showMessage('Unable to update rates.');
+    } finally {
+      if (mounted) {
+        setState(() => isUpdatingRates = false);
+      }
+    }
+  }
+
+  void _clearProductForm() {
+    nameController.clear();
+    priceController.clear();
+    imageController.clear();
+    categoryController.clear();
+    purityController.clear();
+    descriptionController.clear();
+    weightController.clear();
+    makingChargesController.clear();
+
+    setState(() {
+      isProductAvailable = true;
     });
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<ProductProvider>(context);
-    final auth = Provider.of<AuthProvider>(context);
+    final auth = context.watch<AuthProvider>();
 
     if (!auth.isAdmin) {
       return Scaffold(
-        appBar: AppBar(title: const Text("Access Denied")),
+        appBar: AppBar(title: const Text('Access Denied')),
         body: const Center(
-          child: Text("You are not authorized 🚫"),
+          child: Text('You are not authorized 🚫'),
         ),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Admin Panel")),
-      body: SingleChildScrollView(
+      appBar: AppBar(
+        title: const Text('Admin Panel'),
+      ),
+      body: ListView(
         padding: const EdgeInsets.all(16),
+        children: [
+          _addProductSection(),
+          const SizedBox(height: 18),
+          _manageProductsSection(),
+          const SizedBox(height: 18),
+          _ratesSection(),
+          const SizedBox(height: 18),
+          _ordersSection(),
+        ],
+      ),
+    );
+  }
+
+  Widget _addProductSection() {
+    return _sectionCard(
+      title: 'Add Product',
+      icon: Icons.add_box_rounded,
+      child: Form(
+        key: _productFormKey,
+        child: Column(
+          children: [
+            _field(
+              controller: nameController,
+              label: 'Product Name',
+              icon: Icons.diamond_outlined,
+              validator: (value) =>
+                  value == null || value.trim().isEmpty ? 'Name required' : null,
+            ),
+            const SizedBox(height: 12),
+            _field(
+              controller: priceController,
+              label: 'Price',
+              icon: Icons.currency_rupee,
+              keyboardType: TextInputType.number,
+              validator: (value) {
+                final price = double.tryParse(value?.trim() ?? '');
+                if (price == null || price <= 0) return 'Enter valid price';
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            _field(
+              controller: imageController,
+              label: 'Image URL',
+              icon: Icons.image_outlined,
+              validator: (value) =>
+                  value == null || value.trim().isEmpty ? 'Image URL required' : null,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _field(
+                    controller: categoryController,
+                    label: 'Category',
+                    icon: Icons.category_outlined,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _field(
+                    controller: purityController,
+                    label: 'Purity',
+                    icon: Icons.verified_outlined,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _field(
+                    controller: weightController,
+                    label: 'Weight (g)',
+                    icon: Icons.scale_outlined,
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _field(
+                    controller: makingChargesController,
+                    label: 'Making Charges',
+                    icon: Icons.price_change_outlined,
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: descriptionController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Description',
+                prefixIcon: Icon(Icons.description_outlined),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Product Available'),
+              subtitle: Text(isProductAvailable ? 'In Stock' : 'Out of Stock'),
+              value: isProductAvailable,
+              activeColor: Colors.amber,
+              onChanged: (value) {
+                setState(() => isProductAvailable = value);
+              },
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: isSavingProduct ? null : _addProduct,
+                icon: isSavingProduct
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.add),
+                label: Text(isSavingProduct ? 'Adding...' : 'Add Product'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _manageProductsSection() {
+    return Consumer<ProductProvider>(
+      builder: (context, provider, _) {
+        return _sectionCard(
+          title: 'Manage Products',
+          icon: Icons.inventory_2_rounded,
+          child: provider.products.isEmpty
+              ? const Text('No products available')
+              : ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: provider.products.length,
+                  itemBuilder: (context, index) {
+                    final product = provider.products[index];
+
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: CachedNetworkImage(
+                            imageUrl: product.image,
+                            width: 56,
+                            height: 56,
+                            fit: BoxFit.cover,
+                            errorWidget: (_, __, ___) =>
+                                const Icon(Icons.image_not_supported_outlined),
+                          ),
+                        ),
+                        title: Text(product.name),
+                        subtitle: Text(
+                          '₹${product.price.toStringAsFixed(0)} • ${product.category}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: Switch(
+                          value: product.isAvailable,
+                          activeColor: Colors.amber,
+                          onChanged: (value) async {
+                            final error =
+                                await provider.updateProductAvailability(product.id, value);
+
+                            if (!mounted) return;
+
+                            _showMessage(
+                              error ??
+                                  (value
+                                      ? '${product.name} marked In Stock'
+                                      : '${product.name} marked Out of Stock'),
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _ratesSection() {
+    final rates = context.watch<RatesProvider>();
+
+    return _sectionCard(
+      title: 'Update Live Rates',
+      icon: Icons.bar_chart_rounded,
+      child: Form(
+        key: _ratesFormKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _sectionCard(
-              title: "Add Product",
-              icon: Icons.add_box_rounded,
-              child: Column(
-                children: [
-                  TextField(
-                    controller: nameController,
-                    decoration: const InputDecoration(
-                      labelText: "Product Name",
-                      prefixIcon: Icon(Icons.diamond_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: priceController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: "Price",
-                      prefixIcon: Icon(Icons.currency_rupee),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: imageController,
-                    decoration: const InputDecoration(
-                      labelText: "Image URL",
-                      prefixIcon: Icon(Icons.image_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text("Product Available"),
-                    subtitle: Text(
-                      isProductAvailable ? "In Stock" : "Out of Stock",
-                    ),
-                    value: isProductAvailable,
-                    activeColor: Colors.amber,
-                    onChanged: (value) {
-                      setState(() {
-                        isProductAvailable = value;
-                      });
-                    },
-                  ),
-
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () async {
-                        final price = double.tryParse(priceController.text);
-
-                        if (nameController.text.isEmpty ||
-                            price == null ||
-                            imageController.text.isEmpty) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text("Fill valid fields"),
-                            ),
-                          );
-                          return;
-                        }
-
-                        await provider.addProduct(
-                          name: nameController.text.trim(),
-                          image: imageController.text.trim(),
-                          price: price,
-                          isAvailable: isProductAvailable,
-                        );
-
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text("Product Added ✅"),
-                          ),
-                        );
-
-                        nameController.clear();
-                        priceController.clear();
-                        imageController.clear();
-
-                        setState(() {
-                          isProductAvailable = true;
-                        });
-                      },
-                      child: const Text("Add Product"),
-                    ),
-                  ),
-                ],
+            Text(
+              'Current Gold: ₹${rates.gold.toStringAsFixed(0)}/g',
+              style: const TextStyle(color: Colors.amber),
+            ),
+            Text(
+              'Current Silver: ₹${rates.silver.toStringAsFixed(0)}/g',
+              style: const TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 14),
+            _field(
+              controller: goldRateController,
+              label: 'Gold Rate',
+              icon: Icons.workspace_premium_outlined,
+              keyboardType: TextInputType.number,
+              validator: (value) {
+                final rate = double.tryParse(value?.trim() ?? '');
+                if (rate == null || rate <= 0) return 'Enter valid gold rate';
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            _field(
+              controller: silverRateController,
+              label: 'Silver Rate',
+              icon: Icons.diamond_outlined,
+              keyboardType: TextInputType.number,
+              validator: (value) {
+                final rate = double.tryParse(value?.trim() ?? '');
+                if (rate == null || rate <= 0) return 'Enter valid silver rate';
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: isUpdatingRates ? null : _updateRates,
+                icon: isUpdatingRates
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.update),
+                label: Text(isUpdatingRates ? 'Updating...' : 'Update Rates'),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
 
-            const SizedBox(height: 18),
+  Widget _ordersSection() {
+    return _sectionCard(
+      title: 'User Orders',
+      icon: Icons.receipt_long_rounded,
+      child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('orders')
+            .orderBy('createdAt', descending: true)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Padding(
+              padding: EdgeInsets.all(20),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
 
-            _sectionCard(
-              title: "Manage Product Stock",
-              icon: Icons.inventory_2_rounded,
-              child: provider.products.isEmpty
-                  ? const Text("No products available")
-                  : ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: provider.products.length,
-                      itemBuilder: (context, index) {
-                        final product = provider.products[index];
+          if (snapshot.hasError) {
+            return const Text('Unable to load orders.');
+          }
 
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Row(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Image.network(
-                                    product.image,
-                                    width: 52,
-                                    height: 52,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) =>
-                                        Container(
-                                      width: 52,
-                                      height: 52,
-                                      color: const Color(0xFF1A1A1A),
-                                      child: const Icon(
-                                        Icons.image_not_supported_outlined,
-                                        color: Colors.grey,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        product.name,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        "₹${product.price}",
-                                        style: const TextStyle(
-                                          color: Colors.amber,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      product.isAvailable
-                                          ? "In Stock"
-                                          : "Out of Stock",
-                                      style: TextStyle(
-                                        color: product.isAvailable
-                                            ? Colors.green
-                                            : Colors.red,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    Switch(
-                                      value: product.isAvailable,
-                                      activeColor: Colors.amber,
-                                      onChanged: (value) {
-                                        provider.updateProductAvailability(
-                                          product.id,
-                                          value,
-                                        );
+          final orders = snapshot.data?.docs ?? [];
 
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              value
-                                                  ? "${product.name} marked In Stock"
-                                                  : "${product.name} marked Out of Stock",
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+          if (orders.isEmpty) {
+            return const Text('No orders yet');
+          }
+
+          return ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: orders.length,
+            itemBuilder: (context, index) {
+              final doc = orders[index];
+              final data = doc.data();
+              final status = data['status']?.toString() ?? 'pending';
+
+              return _orderCard(doc.id, data, status);
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _orderCard(
+    String orderId,
+    Map<String, dynamic> data,
+    String status,
+  ) {
+    final total = _parseDouble(data['total']);
+    final items = data['items'];
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Order ID: $orderId',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                _statusChip(status),
+              ],
             ),
-
-            const SizedBox(height: 18),
-
-            _sectionCard(
-              title: "Update Live Rates",
-              icon: Icons.bar_chart_rounded,
-              child: Column(
-                children: [
-                  TextField(
-                    controller: goldRateController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: "Gold Rate",
-                      prefixIcon: Icon(Icons.workspace_premium_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: silverRateController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: "Silver Rate",
-                      prefixIcon: Icon(Icons.star_border_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: updateRates,
-                      child: const Text("Update Rates"),
-                    ),
-                  ),
-                ],
+            const SizedBox(height: 10),
+            Text('User: ${data['userEmail'] ?? 'N/A'}'),
+            Text('Name: ${data['userName'] ?? 'N/A'}'),
+            Text('Phone: ${data['phone'] ?? 'N/A'}'),
+            Text('Address: ${data['address'] ?? 'N/A'}'),
+            const SizedBox(height: 10),
+            Text(
+              'Total: ₹${total.toStringAsFixed(0)}',
+              style: const TextStyle(
+                color: Colors.amber,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
               ),
             ),
+            if (items is List && items.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              const Text(
+                'Items',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              ...items.map((item) {
+                final map = Map<String, dynamic>.from(item as Map);
+                return Text(
+                  '• ${map['name'] ?? 'Product'} x ${map['quantity'] ?? map['qty'] ?? 1}',
+                  style: const TextStyle(color: Colors.grey),
+                );
+              }),
+            ],
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1A1A1A),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: DropdownButton<String>(
+                value: _validStatus(status),
+                isExpanded: true,
+                underline: const SizedBox(),
+                dropdownColor: const Color(0xFF1A1A1A),
+                items: const [
+                  'pending',
+                  'confirmed',
+                  'processing',
+                  'delivered',
+                  'cancelled',
+                ]
+                    .map(
+                      (value) => DropdownMenuItem(
+                        value: value,
+                        child: Text(value.toUpperCase()),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) async {
+                  if (value == null) return;
 
-            const SizedBox(height: 18),
+                  final error = await context
+                      .read<OrderProvider>()
+                      .updateOrderStatus(orderId, value);
 
-            _sectionCard(
-              title: "User Orders",
-              icon: Icons.receipt_long_rounded,
-              child: StreamBuilder<QuerySnapshot>(
-                stream: firestore
-                    .collection('orders')
-                    .orderBy('createdAt', descending: true)
-                    .snapshots(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
+                  if (!mounted) return;
 
-                  if (snapshot.hasError) {
-                    return const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Text("Something went wrong"),
-                    );
-                  }
-
-                  final orders = snapshot.data?.docs ?? [];
-
-                  if (orders.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Text("No orders yet"),
-                    );
-                  }
-
-                  return ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: orders.length,
-                    itemBuilder: (context, index) {
-                      final order = orders[index];
-                      final data = order.data() as Map<String, dynamic>;
-                      final status = (data['status'] ?? 'pending').toString();
-
-                      return Card(
-                        margin: const EdgeInsets.symmetric(vertical: 8),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      "Order ID: ${order.id}",
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  _statusChip(status),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Text("User: ${data['email'] ?? 'N/A'}"),
-                              const SizedBox(height: 4),
-                              Text("Phone: ${data['phone'] ?? 'N/A'}"),
-                              const SizedBox(height: 4),
-                              Text("Address: ${data['address'] ?? 'N/A'}"),
-                              const SizedBox(height: 10),
-                              Text(
-                                "Total: ₹${data['total']}",
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.amber,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Container(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 12),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF1A1A1A),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: Colors.white.withOpacity(0.06),
-                                  ),
-                                ),
-                                child: DropdownButton<String>(
-                                  value: status,
-                                  isExpanded: true,
-                                  underline: const SizedBox(),
-                                  dropdownColor: const Color(0xFF1A1A1A),
-                                  items: [
-                                    'pending',
-                                    'confirmed',
-                                    'shipped',
-                                    'delivered',
-                                    'cancelled'
-                                  ]
-                                      .map(
-                                        (status) => DropdownMenuItem(
-                                          value: status,
-                                          child: Text(status.toUpperCase()),
-                                        ),
-                                      )
-                                      .toList(),
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      updateOrderStatus(order.id, value);
-                                    }
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  );
+                  _showMessage(error ?? 'Order status updated ✅');
                 },
               ),
             ),
@@ -466,11 +570,7 @@ class _AdminScreenState extends State<AdminScreen> {
                 CircleAvatar(
                   radius: 20,
                   backgroundColor: Colors.amber.withOpacity(0.15),
-                  child: Icon(
-                    icon,
-                    color: Colors.amber,
-                    size: 20,
-                  ),
+                  child: Icon(icon, color: Colors.amber, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Text(
@@ -490,6 +590,24 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
+  Widget _field({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    TextInputType? keyboardType,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      validator: validator,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon),
+      ),
+    );
+  }
+
   Widget _statusChip(String status) {
     Color color;
 
@@ -497,7 +615,7 @@ class _AdminScreenState extends State<AdminScreen> {
       case 'confirmed':
         color = Colors.blue;
         break;
-      case 'shipped':
+      case 'processing':
         color = Colors.deepPurple;
         break;
       case 'delivered':
@@ -526,5 +644,23 @@ class _AdminScreenState extends State<AdminScreen> {
         ),
       ),
     );
+  }
+
+  String _validStatus(String status) {
+    const validStatuses = [
+      'pending',
+      'confirmed',
+      'processing',
+      'delivered',
+      'cancelled',
+    ];
+
+    return validStatuses.contains(status) ? status : 'pending';
+  }
+
+  double _parseDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value) ?? 0;
+    return 0;
   }
 }
