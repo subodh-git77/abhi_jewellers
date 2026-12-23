@@ -8,11 +8,15 @@ The application provides a smooth shopping experience for customers and powerful
 
 ## 📱 App Preview
 
-![Abhi Jewellers Logo](assets/icon/app_icon.png)
+<p align="center">
+  <img src="assets/icon/app_icon.png" alt="Abhi Jewellers Logo" width="150">
+</p>
 
-**Abhi Jewellers**
-
-*Elegance • Trust • Tradition*
+<p align="center">
+  <strong>Abhi Jewellers</strong>
+  <br>
+  <em>Elegance • Trust • Tradition</em>
+</p>
 
 ---
 
@@ -86,7 +90,15 @@ abhi_jewellers/
 │   │
 │   ├── presentation/
 │   │   ├── navigation/
+│   │   │   └── main_navigation.dart
+│   │   │
 │   │   ├── providers/
+│   │   │   ├── auth_provider.dart
+│   │   │   ├── product_provider.dart
+│   │   │   ├── cart_provider.dart
+│   │   │   ├── order_provider.dart
+│   │   │   └── rates_provider.dart
+│   │   │
 │   │   ├── screens/
 │   │   │   ├── auth/
 │   │   │   ├── home/
@@ -97,6 +109,7 @@ abhi_jewellers/
 │   │   │   ├── contact/
 │   │   │   ├── rates/
 │   │   │   └── admin/
+│   │   │
 │   │   └── widgets/
 │   │
 │   ├── firebase_options.dart
@@ -207,7 +220,7 @@ build/app/outputs/flutter-apk/app-release.apk
 - Firebase Authentication for account management.
 - Role-based admin access.
 - Firestore Security Rules.
-- User-specific order access enforced through Firestore rules.
+- User-specific order access should be enforced through Firestore rules.
 - Admin-only product and rate management.
 
 **Security Note:** Configure and test Firebase Security Rules before deploying the application publicly. Never commit private service-account credentials or signing keys.
@@ -244,6 +257,8 @@ This project is developed for the Abhi Jewellers application. All rights reserve
 
 ---
 
-**💎 Abhi Jewellers**
-
-*Bringing Elegance to Every Occasion.*
+<p align="center">
+  <strong>💎 Abhi Jewellers</strong>
+  <br>
+  <em>Bringing Elegance to Every Occasion.</em>
+</p>
