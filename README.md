@@ -1,6 +1,6 @@
 # 💎 Abhi Jewellers – Jewellery Shopping App
 
-A modern jewellery shopping application built using **Flutter and Firebase**, featuring a premium dark-and-gold UI, real-time product management, secure authentication, shopping cart, order management, and live gold & silver rates.
+A modern jewellery shopping application built using **Flutter and Firebase**, featuring a premium black-and-gold UI, real-time product management, secure authentication, shopping cart, order management, and live gold and silver rates.
 
 The application provides a smooth shopping experience for customers and powerful management capabilities for administrators.
 
@@ -8,15 +8,9 @@ The application provides a smooth shopping experience for customers and powerful
 
 ## 📱 App Preview
 
-\<p align="center">
-&#x20; \<img src="assets/icon/app_icon.png" alt="Abhi Jewellers Logo" width="150"/>
-\</p>
+\<p align="center">   \<img src="assets/icon/app_icon.png" alt="Abhi Jewellers Logo" width="150"/> \</p>
 
-\<p align="center">
-&#x20; \*\*Abhi Jewellers\*\*
-&#x20; \<br/>
-&#x20; \*Elegance • Trust • Tradition\*
-\</p>
+\<p align="center">   \<strong>Abhi Jewellers\</strong>   \<br/>   \<em>Elegance • Trust • Tradition\</em> \</p>
 
 ---
 
@@ -24,9 +18,9 @@ The application provides a smooth shopping experience for customers and powerful
 
 ### 👤 Customer Features
 
-- User Registration and Login using Firebase Authentication.
+- User registration and login using Firebase Authentication.
 - Browse jewellery collections.
-- View detailed product information.
+- View product details.
 - Add products to shopping cart.
 - Increase or decrease product quantities.
 - Automatic cart total calculation.
@@ -42,14 +36,14 @@ The application provides a smooth shopping experience for customers and powerful
 - Add new jewellery products.
 - Edit existing product details.
 - Delete products.
-- Manage product availability and stock status.
+- Manage product availability.
 - View customer orders in real time.
 - Update order statuses.
 - Manage gold and silver rates.
 
 ### 🎨 UI/UX Features
 
-- Premium black and gold theme.
+- Premium black-and-gold theme.
 - Modern Material Design interface.
 - Bottom navigation.
 - Product cards with network images.
@@ -77,53 +71,59 @@ The application provides a smooth shopping experience for customers and powerful
 ## 🏗️ Project Architecture
 
 ```text
-lib/
+abhi_jewellers/
 │
-├── core/
-│   └── theme/
-│       └── app_theme.dart
-│
-├── data/
-│   └── models/
-│       └── order_model.dart
-│
-├── presentation/
-│   ├── navigation/
-│   │   └── main_navigation.dart
+├── lib/
+│   ├── core/
+│   │   └── theme/
+│   │       └── app_theme.dart
 │   │
-│   ├── providers/
-│   │   ├── auth_provider.dart
-│   │   ├── product_provider.dart
-│   │   ├── cart_provider.dart
-│   │   ├── order_provider.dart
-│   │   └── rates_provider.dart
+│   ├── data/
+│   │   └── models/
+│   │       └── order_model.dart
 │   │
-│   ├── screens/
-│   │   ├── auth/
-│   │   ├── home/
-│   │   ├── shop/
-│   │   ├── cart/
-│   │   ├── product/
-│   │   ├── profile/
-│   │   ├── contact/
-│   │   ├── rates/
-│   │   └── admin/
+│   ├── presentation/
+│   │   ├── navigation/
+│   │   │   └── main_navigation.dart
+│   │   │
+│   │   ├── providers/
+│   │   │   ├── auth_provider.dart
+│   │   │   ├── product_provider.dart
+│   │   │   ├── cart_provider.dart
+│   │   │   ├── order_provider.dart
+│   │   │   └── rates_provider.dart
+│   │   │
+│   │   ├── screens/
+│   │   │   ├── auth/
+│   │   │   ├── home/
+│   │   │   ├── shop/
+│   │   │   ├── cart/
+│   │   │   ├── product/
+│   │   │   ├── profile/
+│   │   │   ├── contact/
+│   │   │   ├── rates/
+│   │   │   └── admin/
+│   │   │
+│   │   └── widgets/
 │   │
-│   └── widgets/
+│   ├── firebase_options.dart
+│   └── main.dart
 │
-├── firebase_options.dart
-└── main.dart
+├── assets/
+│   └── icon/
+│       └── app_icon.png
 │
-assets/
-└── icon/
-    └── app_icon.png
+├── android/
+├── ios/
+├── pubspec.yaml
+└── README.md
 ```
 
 ---
 
 ## 🔥 Firebase Configuration
 
-The application uses Firebase services:
+The application uses the following Firebase services:
 
 - **Firebase Authentication:** Handles customer login and registration.
 - **Cloud Firestore:** Stores users, products, orders, and live metal rates.
@@ -150,16 +150,16 @@ The application uses Firebase services:
 - VS Code (recommended)
 - Firebase account
 
-### 1. Clone Repository
+### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/subodh-git77/jewellers-app.git
+git clone https://github.com/subodh-git77/abhi_jewellers.git
 ```
 
-### 2. Open Project
+### 2. Open the Project
 
 ```bash
-cd jewellers-app
+cd abhi_jewellers
 ```
 
 ### 3. Install Dependencies
@@ -170,16 +170,20 @@ flutter pub get
 
 ### 4. Configure Firebase
 
-Configure your own Firebase project using FlutterFire CLI:
+Configure your Firebase project using FlutterFire CLI:
 
 ```bash
 dart pub global activate flutterfire_cli
 flutterfire configure
 ```
 
-Make sure Firebase Authentication, Cloud Firestore, and Firebase Storage are enabled in your Firebase Console.
+Make sure the following Firebase services are enabled in your Firebase Console:
 
-### 5. Run Application
+- Firebase Authentication
+- Cloud Firestore
+- Firebase Storage
+
+### 5. Run the Application
 
 ```bash
 flutter run
@@ -189,7 +193,7 @@ flutter run
 
 ## 📦 Build APK
 
-To generate a release APK:
+To generate a release APK, run:
 
 ```bash
 flutter clean
@@ -197,7 +201,7 @@ flutter pub get
 flutter build apk --release
 ```
 
-APK output:
+The generated APK will be available at:
 
 ```text
 build/app/outputs/flutter-apk/app-release.apk
@@ -213,7 +217,7 @@ build/app/outputs/flutter-apk/app-release.apk
 - User-specific order access should be enforced through Firestore rules.
 - Admin-only product and rate management.
 
-**Note:** Configure and test Firebase Security Rules before deploying the application publicly. Never commit private service-account credentials or signing keys.
+**Security Note:** Configure and test Firebase Security Rules before deploying the application publicly. Never commit private service-account credentials or signing keys.
 
 ---
 
@@ -237,7 +241,7 @@ build/app/outputs/flutter-apk/app-release.apk
 **Subodh Kumar Agrahari**
 
 - GitHub: [subodh-git77](https://github.com/subodh-git77)
-- Project Repository: [Abhi Jewellers](https://github.com/subodh-git77/jewellers-app)
+- Project Repository: [Abhi Jewellers](https://github.com/subodh-git77/abhi_jewellers)
 
 ---
 
@@ -247,4 +251,4 @@ This project is developed for the Abhi Jewellers application. All rights reserve
 
 ---
 
-\<p align="center">   \*\*💎 Abhi Jewellers\*\*   \<br/>   \*Bringing Elegance to Every Occasion.\* \</p>
+\<p align="center">   \<strong>💎 Abhi Jewellers\</strong>   \<br/>   \<em>Bringing Elegance to Every Occasion.\</em> \</p>
