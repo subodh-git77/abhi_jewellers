@@ -43,3 +43,30 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+
+# Local Android configuration
+/android/local.properties
+
+# Signing credentials - NEVER commit these
+*.jks
+*.keystore
+key.properties
+
+# Environment variables and local secrets
+.env
+.env.*
+!.env.example
+
+# Firebase private service account credentials
+*service-account*.json
+*firebase-adminsdk*.json
+
+# iOS signing credentials
+*.p12
+*.mobileprovision
+
+# Temporary and backup files
+*.tmp
+*.bak
+*.orig
