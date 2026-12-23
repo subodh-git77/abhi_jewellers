@@ -8,9 +8,11 @@ The application provides a smooth shopping experience for customers and powerful
 
 ## 📱 App Preview
 
-\<p align="center">   \<img src="assets/icon/app_icon.png" alt="Abhi Jewellers Logo" width="150"/> \</p>
+![Abhi Jewellers Logo](assets/icon/app_icon.png)
 
-\<p align="center">   \<strong>Abhi Jewellers\</strong>   \<br/>   \<em>Elegance • Trust • Tradition\</em> \</p>
+**Abhi Jewellers**
+
+*Elegance • Trust • Tradition*
 
 ---
 
@@ -20,7 +22,7 @@ The application provides a smooth shopping experience for customers and powerful
 
 - User registration and login using Firebase Authentication.
 - Browse jewellery collections.
-- View product details.
+- View detailed product information.
 - Add products to shopping cart.
 - Increase or decrease product quantities.
 - Automatic cart total calculation.
@@ -54,17 +56,17 @@ The application provides a smooth shopping experience for customers and powerful
 
 ## 🛠️ Tech Stack
 
-| Technology              | Purpose                       |
-| ----------------------- | ----------------------------- |
-| Flutter                 | Cross-platform UI development |
-| Dart                    | Application programming       |
-| Firebase Authentication | User authentication           |
-| Cloud Firestore         | Real-time database            |
-| Firebase Storage        | Image storage                 |
-| Provider                | State management              |
-| Cached Network Image    | Image caching                 |
-| Carousel Slider         | Image carousel                |
-| Material Design         | UI components                 |
+| Technology | Purpose |
+|---|---|
+| Flutter | Cross-platform UI development |
+| Dart | Application programming |
+| Firebase Authentication | User authentication |
+| Cloud Firestore | Real-time database |
+| Firebase Storage | Image storage |
+| Provider | State management |
+| Cached Network Image | Image caching |
+| Carousel Slider | Image carousel |
+| Material Design | UI components |
 
 ---
 
@@ -84,15 +86,7 @@ abhi_jewellers/
 │   │
 │   ├── presentation/
 │   │   ├── navigation/
-│   │   │   └── main_navigation.dart
-│   │   │
 │   │   ├── providers/
-│   │   │   ├── auth_provider.dart
-│   │   │   ├── product_provider.dart
-│   │   │   ├── cart_provider.dart
-│   │   │   ├── order_provider.dart
-│   │   │   └── rates_provider.dart
-│   │   │
 │   │   ├── screens/
 │   │   │   ├── auth/
 │   │   │   ├── home/
@@ -103,7 +97,6 @@ abhi_jewellers/
 │   │   │   ├── contact/
 │   │   │   ├── rates/
 │   │   │   └── admin/
-│   │   │
 │   │   └── widgets/
 │   │
 │   ├── firebase_options.dart
@@ -131,12 +124,12 @@ The application uses the following Firebase services:
 
 ### Firestore Collections
 
-| Collection | Purpose                       |
-| ---------- | ----------------------------- |
-| users      | User profiles and roles       |
-| products   | Jewellery product information |
-| orders     | Customer orders               |
-| settings   | Gold and silver rates         |
+| Collection | Purpose |
+|---|---|
+| users | User profiles and roles |
+| products | Jewellery product information |
+| orders | Customer orders |
+| settings | Gold and silver rates |
 
 ---
 
@@ -177,7 +170,7 @@ dart pub global activate flutterfire_cli
 flutterfire configure
 ```
 
-Make sure the following Firebase services are enabled in your Firebase Console:
+Enable the following Firebase services in your Firebase Console:
 
 - Firebase Authentication
 - Cloud Firestore
@@ -193,7 +186,7 @@ flutter run
 
 ## 📦 Build APK
 
-To generate a release APK, run:
+Generate a release APK using:
 
 ```bash
 flutter clean
@@ -201,7 +194,7 @@ flutter pub get
 flutter build apk --release
 ```
 
-The generated APK will be available at:
+APK output location:
 
 ```text
 build/app/outputs/flutter-apk/app-release.apk
@@ -214,7 +207,7 @@ build/app/outputs/flutter-apk/app-release.apk
 - Firebase Authentication for account management.
 - Role-based admin access.
 - Firestore Security Rules.
-- User-specific order access should be enforced through Firestore rules.
+- User-specific order access enforced through Firestore rules.
 - Admin-only product and rate management.
 
 **Security Note:** Configure and test Firebase Security Rules before deploying the application publicly. Never commit private service-account credentials or signing keys.
@@ -251,4 +244,6 @@ This project is developed for the Abhi Jewellers application. All rights reserve
 
 ---
 
-\<p align="center">   \<strong>💎 Abhi Jewellers\</strong>   \<br/>   \<em>Bringing Elegance to Every Occasion.\</em> \</p>
+**💎 Abhi Jewellers**
+
+*Bringing Elegance to Every Occasion.*
